@@ -89,3 +89,6 @@ Download the installer from [Releases](../../releases/latest).
 
 - برمجة وتطوير **ابراهيم الخزرجي** — Telegram: [t.me/ibraprogram](https://t.me/ibraprogram) — TikTok: [@ibraprogram](https://www.tiktok.com/@ibraprogram)
 - الكود برخصة MIT. الخطوط Handjet و Aref Ruqaa برخصة SIL OFL.
+- `src/vendor/HumanoidRigController.js` من مشروع OpenMotion / opengame (github.com/nexu-io/opengame) برخصة Apache License 2.0، والنص الكامل بـ `src/vendor/LICENSE-HumanoidRigController.txt`. التعديل الوحيد: تحويل الاستيراد لـ THREE العام.
+- `src/vendor/SkeletonUtils.js` و three.js برخصة MIT (`src/vendor/LICENSE-three.txt`).
+- `src/models/ANIM.glb` (مصدر الحركات المشتركة) من KayKit Adventurers للفنان Kay Lousberg برخصة CC0 (`src/models/LICENSE-KayKit.txt`).

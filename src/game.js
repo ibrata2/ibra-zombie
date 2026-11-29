@@ -377,6 +377,7 @@ function updZombies(dt, title) {
   for (const z of R.zombies) {
     const dx = px - z.x, dy = py - z.y, d = hyp(dx, dy); if (d > 560) continue; A.push(z);
     if (z.flash > 0) z.flash -= dt;
+    if (z.stop > 0) { z.stop -= dt; continue; }
     if (z.kx || z.ky) { move(z, z.kx * dt, z.ky * dt, 4, 1); z.kx *= .86; z.ky *= .86; if (Math.abs(z.kx) + Math.abs(z.ky) < 4) z.kx = z.ky = 0; }
     if (z.fall > 0) { z.fall -= dt; continue; }
     if (z.scare > 0) { z.scare -= dt; stepZ(z, Math.atan2(-dy, -dx), z.s.sp * 2.4, dt); continue; }
@@ -402,7 +403,8 @@ function zAttack(z) {
 }
 function hitZ(z, dmg, a, kb) {
   if (z.type === 'giant') kb *= .12;
-  z.hp -= dmg; z.kx = Math.cos(a) * kb; z.ky = Math.sin(a) * kb; z.flash = .12; z.alert = 6; z.guard = 0; sfx('hit');
+  z.hp -= dmg; z.kx = Math.cos(a) * kb; z.ky = Math.sin(a) * kb; z.flash = .12; z.stop = .06; z.alert = 6; z.guard = 0; sfx('hit');
+  for (let j = 0; j < 5; j++) { const sa = a + rand(-.75, .75), sv = rand(70, 150), st = rand(.12, .22); R.fx.push({ k: 'spark', x: z.x, y: z.y - 9, a: sa, v: sv, t: st, t0: st }); }
   R.fx.push({ k: 'puff', x: z.x, y: z.y - 9, t: .25, c: '#7a1a1a' }); if (z.hp <= 0) killZ(z);
 }
 function killZ(z) {
@@ -1184,6 +1186,7 @@ function render() {
     if (R.objT) { const p = View3D.project(R.objT.x, R.objT.y, 2.1), by = p.y + Math.sin(R.t * 5) * 5; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.moveTo(p.x - 13, by - 14); ctx.lineTo(p.x + 13, by - 14); ctx.lineTo(p.x, by + 8); ctx.fill(); ctx.fillStyle = '#e8cf7a'; ctx.beginPath(); ctx.moveTo(p.x - 9, by - 12); ctx.lineTo(p.x + 9, by - 12); ctx.lineTo(p.x, by + 4); ctx.fill(); }
   }
   for (const f of R.fx) {
+    if (f.k === 'spark') { const e = f.t0 - f.t, d0 = Math.max(0, e - .03) * f.v, d1 = e * f.v, a = View3D.project(f.x + Math.cos(f.a) * d0, f.y + 9 + Math.sin(f.a) * d0, .75), b = View3D.project(f.x + Math.cos(f.a) * d1, f.y + 9 + Math.sin(f.a) * d1, .75); ctx.globalAlpha = Math.min(1, f.t / f.t0 * 1.6); ctx.strokeStyle = '#ffe6a6'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.globalAlpha = 1; continue; }
     if (f.k === 'line') { const a = View3D.project(f.x, f.y + 8, .8), b = View3D.project(f.x2, f.y2 + 8, .8); ctx.strokeStyle = '#ffe9a0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
     else { const p = View3D.project(f.x, f.y + 9, .7 + (1 - f.t) * .6), sz = f.t > .3 ? 7 : 5; ctx.fillStyle = f.c; ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz); }
   }
@@ -1901,5 +1904,5 @@ Object.assign(JOBS, JOBX);
 View3D.init($('#gl')); resize(); touchUI(); World.gen(); View3D.build(); G = blank(''); G.time = 7.5; spawnAll(); renderMenu(); requestAnimationFrame(loop);
 setTimeout(() => checkUpdate(false), 1500);
 window.__izFast = () => setInterval(() => { try { update(1 / 60); } catch (e) { console.error(e); } }, 16);
-window.__iz = { travelTo, baghdadMap, distDay, dropLoot, invPanel, lifeTick, lifeDay, spawnGiant, fortify, rebuildWorld, newMission, jobOfL, autoAssign, op, startRaid, update, updComps, findNear, hud, LOOK, zlook, syncNpcs, updWorkers, jobOf, findPath, startRaid, endRaid, convert, hospMenu, strandDay, stairsMenu, stashPanel, applyFloor, colCap, baseMenu, travel, facDay, colonyPanel, colonyDay, colLevel, get G() { return G; }, R, World, S, startNew, loadGame, add, join, openGate, SC, nextDay, hud, invPanel, introLapse, mapPanel, aboutPanel, pauseMenu, setLang, notebook, say, enterVeh, VEH, mkZ, toTitle, closePanel, die };
+window.__iz = { attack, travelTo, baghdadMap, distDay, dropLoot, invPanel, lifeTick, lifeDay, spawnGiant, fortify, rebuildWorld, newMission, jobOfL, autoAssign, op, startRaid, update, updComps, findNear, hud, LOOK, zlook, syncNpcs, updWorkers, jobOf, findPath, startRaid, endRaid, convert, hospMenu, strandDay, stairsMenu, stashPanel, applyFloor, colCap, baseMenu, travel, facDay, colonyPanel, colonyDay, colLevel, get G() { return G; }, R, World, S, startNew, loadGame, add, join, openGate, SC, nextDay, hud, invPanel, introLapse, mapPanel, aboutPanel, pauseMenu, setLang, notebook, say, enterVeh, VEH, mkZ, toTitle, closePanel, die };
 })();

@@ -48,7 +48,13 @@ const VEH = {
   ecar: { n: ['سيارة كهربائية زرقة', 'Blue electric car'], sp: 210, acc: 230, turn: 3.7, r: 6, seats: 4, tank: 0, hp: 100, use: 0 },
   silver: { n: ['سيارة فضية', 'Silver sedan'], sp: 212, acc: 195, turn: 3.6, r: 6, seats: 4, tank: 65, hp: 125, use: .024 },
   oldblue: { n: ['سيارة زرقة قديمة', 'Old blue sedan'], sp: 195, acc: 185, turn: 3.6, r: 6, seats: 4, tank: 55, hp: 120, use: .02 },
-  truck: { n: ['جكسارة مدرّعة', 'Armored truck'], sp: 158, acc: 120, turn: 2.8, r: 8, seats: 9, tank: 120, hp: 400, use: .04 }
+  truck: { n: ['جكسارة مدرّعة', 'Armored truck'], sp: 158, acc: 120, turn: 2.8, r: 8, seats: 9, tank: 120, hp: 400, use: .04 },
+  suv: { n: ['دفع رباعي عسكري', 'Military 4x4'], sp: 200, acc: 185, turn: 3.3, r: 7, seats: 5, tank: 80, hp: 240, use: .03 },
+  kiabus: { n: ['كيا ركاب', 'Kia minibus'], sp: 165, acc: 140, turn: 3, r: 8, seats: 12, tank: 90, hp: 180, use: .03 },
+  taxi2: { n: ['تكسي بغداد', 'Baghdad taxi'], sp: 205, acc: 190, turn: 3.6, r: 6, seats: 4, tank: 55, hp: 120, use: .022 },
+  miltruck: { n: ['شاحنة عسكرية', 'Army truck'], sp: 150, acc: 115, turn: 2.7, r: 9, seats: 12, tank: 140, hp: 380, use: .042 },
+  apc: { n: ['مدرعة ناقلة جنود', 'APC'], sp: 150, acc: 120, turn: 2.8, r: 9, seats: 10, tank: 150, hp: 650, use: .05 },
+  tank: { n: ['دبابة T-62', 'T-62 tank'], sp: 112, acc: 80, turn: 2.2, r: 10, seats: 3, tank: 200, hp: 1400, use: .07 }
 };
 const NPC = {
   aj: { n: ['أبو جاسم', 'Abu Jasim'] }, noor: { n: ['نور', 'Noor'] }, mur: { n: ['مرتضى', 'Murtadha'] }, cat: { n: ['بسبوسة', 'Basbousa'] },
@@ -238,7 +244,7 @@ function save(auto) {
 }
 function blank(name) {
   const comps = {}; for (const id of COMPS) comps[id] = { st: 'none', trust: 50, joinDay: 0, asked: 0 };
-  const veh = [['bike', 'bike', 0], ['stuta', 'stuta', 0], ['kia', 'kia', 0], ['saipa', 'saipa', 0], ['truck', 'truck', 70], ['jeep', 'jeep', 22], ['saipa2', 'saipa2', 18], ['sedan', 'sedan', 15], ['ecar', 'ecar', 0], ['silver', 'silver', 20], ['oldblue', 'oldblue', 25]].map(([t, s, f]) => ({ t, x: S[s].x, y: S[s].y, a: 0, sp: 0, fuel: f, hp: VEH[t].hp, up: { armor: 0, tank: 0, horn: 0, seats: 0 } }));
+  const veh = [['bike', 'bike', 0], ['stuta', 'stuta', 0], ['kia', 'kia', 0], ['saipa', 'saipa', 0], ['truck', 'truck', 70], ['jeep', 'jeep', 22], ['saipa2', 'saipa2', 18], ['sedan', 'sedan', 15], ['ecar', 'ecar', 0], ['silver', 'silver', 20], ['oldblue', 'oldblue', 25], ['suv', 'suv', 30], ['kiabus', 'kiabus', 20], ['taxi2', 'taxi2', 15], ['miltruck', 'miltruck', 40], ['apc', 'apc', 35], ['tank', 'tank', 60]].map(([t, s, f]) => ({ t, x: S[s].x, y: S[s].y, a: 0, sp: 0, fuel: f, hp: VEH[t].hp, up: { armor: 0, tank: 0, horn: 0, seats: 0 } }));
   return { v: 1, name, day: 1, time: 6.4, x: S.start.x, y: S.start.y, dir: 0, fr: 0, hp: 100, food: 72, water: 72, en: 100, inv: {}, weps: {}, cur: 'fist', flags: {}, looted: {}, lootN: 0, floor: 0, flr: 1, stash: {}, dis: {}, fac: { fuel: 0, food: 0, water: 0, med: 0, arms: 0 }, links: {}, conv: {}, fort: {}, prod: {}, mis: null, crops: 0, map: 'home', dist: {}, lootedBy: {}, disBy: {}, gear: {}, strand: [], col: { pop: 0, bodies: 0, hurt: 0, trainee: 0, jobs: { guard: 0, farm: 0, scav: 0, doc: 0, soldier: 0, medic: 0, cook: 0, water: 0, fuel: 0, pharm: 0, smith: 0, collector: 0 }, bDay: 0, research: 0, horde: 0 }, pages: [], taken: {}, kills: 0, dayKills: 0, comps, veh, inVeh: -1, lastVeh: -1, shel: {}, safe: { x: S.start.x, y: S.start.y }, zoom: 3, deaths: 0 };
 }
 function enterWorld() {
@@ -857,7 +863,7 @@ function startRaid(scale, day) {
   G.raidDay = G.day; const n = Math.round(raidPower() * (scale || 1)), d = S.mallDoor; let made = 0; buildFlow();
   for (let t = 0; t < n * 6 && made < n; t++) { const a = rand(0, 6.28), r = rand(240, 420), x = d.x + Math.cos(a) * r, y = d.y + 40 + Math.abs(Math.sin(a)) * r * .8; if (solidAt(x, y, 1) || World.bAt(x >> 4, y >> 4) || R.flow[(x >> 4) + (y >> 4) * World.W] < 0) continue; const z = mkZ(ztype(2), x, y); z.raid = 1; z.alert = 0; R.zombies.push(z); made++; }
   const c = G.col, defs = []; const nd = Math.min(12, c.jobs.guard + c.jobs.soldier);
-  for (let i = 0; i < nd; i++) { const sol = i < c.jobs.soldier, k = i - (nd - 1) / 2; defs.push({ id: 'df' + i, kind: sol ? 'soldier' : 'guard', x: d.x + k * 18, y: d.y + 34 + (i % 2) * 12, cd: rand(0, 1), look: sol ? Object.assign({}, LOOK.sol, { id: 'dfs' }) : Object.assign({}, LOOK.sv3, { id: 'dfg' }), face: 0 }); }
+  for (let i = 0; i < nd; i++) { const sol = i < c.jobs.soldier, k = i - (nd - 1) / 2; defs.push({ id: 'df' + i, kind: sol ? 'soldier' : 'guard', x: d.x + k * 18, y: d.y + 34 + (i % 2) * 12, cd: rand(0, 1), look: sol ? Object.assign({}, LOOK.sol, { id: 'dfs' + (i % 5), model: 'S0' + (1 + i % 5) }) : Object.assign({}, LOOK.sv3, { id: 'dfg' }), face: 0 }); }
   const ng = G.day >= 4 ? Math.min(3, Math.floor((G.day - 1) / 3) * (scale || 1)) : 0; for (let i = 0; i < ng; i++) { const a = rand(0, 6.28), z = spawnGiant(d.x + Math.cos(a) * 300, d.y + 60 + Math.abs(Math.sin(a)) * 220); if (z && !solidAt(z.x, z.y, 1) && R.flow[(z.x >> 4) + (z.y >> 4) * World.W] >= 0) { z.raid = 1; made++; } else if (z) R.zombies.splice(R.zombies.indexOf(z), 1); }
   R.defs = defs; R.raid = { n: made, killed: 0, dmg: 0, day: !!day }; sfx('horn'); R.shake = .4;
   toast(tr((day ? 'هجمة بالنهار! ' : 'هجمة الليل! ') + made + ' زومبي جايين للمول' + (ng ? ' (وبيهم ضخم)' : '') + '. ' + (nd ? nd + ' مدافعين واكفين عالباب.' : 'وماكو مدافعين.. دافع إنت!'), 'Night raid! ' + made + ' zombies heading for the mall. ' + (nd ? nd + ' defenders at the door.' : 'No defenders... defend it yourself!')), 8000);

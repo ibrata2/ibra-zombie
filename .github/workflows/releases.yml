@@ -57,8 +57,9 @@ jobs:
           T='${{ matrix.tag }}'; V="${T#v}"
           NOTES=$(git log -1 --format=%B '${{ steps.ref.outputs.sha }}')
           LATEST=false; [ "$T" = '${{ needs.plan.outputs.latest }}' ] && LATEST=true
-          gh release create "$T" "dist/IBRA-ZOMBIE-Setup-$V.exe" -R "$GITHUB_REPOSITORY" --title "IBRA ZOMBIE $V" --notes "صحيت لكيت الدنيا زومبي — النسخة $V
-          حمّل IBRA-ZOMBIE-Setup-$V.exe وثبّته على ويندوز.
+          python3 tools/make-zip.py "$V" "dist/IBRA-ZOMBIE-Setup-$V.exe" "IBRA-ZOMBIE-v$V.zip"
+          gh release create "$T" "IBRA-ZOMBIE-v$V.zip" "dist/IBRA-ZOMBIE-Setup-$V.exe" -R "$GITHUB_REPOSITORY" --title "IBRA ZOMBIE $V" --notes "صحيت لكيت الدنيا زومبي — النسخة $V
+          للويندوز حمّل IBRA-ZOMBIE-v$V.zip، فك الضغط، واقرأ ملف تعليمات التنصيب.
 
           $NOTES" --target '${{ steps.ref.outputs.sha }}' --latest=$LATEST
 

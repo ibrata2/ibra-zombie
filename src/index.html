@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data: https://api.github.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data: https://api.github.com">
 <title>IBRA ZOMBIE</title>
 <style>
 @font-face{font-family:Handjet;font-weight:400;src:url(fonts/handjet-arabic-400-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
@@ -181,6 +181,8 @@ body.touch #dlg{bottom:6px;transform:translateX(-50%) scale(.8);transform-origin
 <script src="vendor/GLTFLoader.js"></script>
 <script src="vendor/SkeletonUtils.js"></script>
 <script src="vendor/HumanoidRigController.js"></script>
+<script src="vendor/jolt.js"></script>
+<script src="ragdoll.js"></script>
 <script src="view3d.js"></script>
 <script src="game.js"></script>
 </body>

@@ -89,7 +89,7 @@ const View3D = (() => {
   // ------------------------------------------------------------ init
   function init(canvas) {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
-    MOB = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); DPR_MAX = Math.min(devicePixelRatio || 1, MOB ? 1.6 : 2); DPR_MIN = Math.min(DPR_MAX, 1);
+    MOB = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); if (!MOB && window.Ragdoll) Ragdoll.init(); DPR_MAX = Math.min(devicePixelRatio || 1, MOB ? 1.6 : 2); DPR_MIN = Math.min(DPR_MAX, 1);
     renderer.setPixelRatio(Math.min(DPR_MAX, MOB ? 1.35 : 2)); renderer.setSize(innerWidth, innerHeight, false);
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping;
     cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 420);
@@ -105,7 +105,7 @@ const View3D = (() => {
 
   // ------------------------------------------------------------ static world
   function build() {
-    rnd = Art.R(77); scene = new THREE.Scene(); lamps.length = bld.length = picks.length = vehs.length = lampLights.length = 0; figs.clear(); for (const k in gates) delete gates[k];
+    if (window.Ragdoll) Ragdoll.reset(); deadFigs.length = 0; rnd = Art.R(77); scene = new THREE.Scene(); lamps.length = bld.length = picks.length = vehs.length = lampLights.length = 0; figs.clear(); for (const k in gates) delete gates[k];
     renderer.renderLists.dispose(); NZ = NZ || noiseCanvas(256, .5);
     const TEX = {}, tex = (st, k) => TEX[st + k] || (TEX[st + k] = wallTex(st, k)), ROOFS = ['#b9ab8c', '#a89d85', '#b3a184', '#9c9482'].map(roofTex);
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, H), groundMat(groundTex())); ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, 0, H / 2); ground.receiveShadow = true; scene.add(ground);
@@ -410,6 +410,25 @@ const View3D = (() => {
     return on;
   }
   const lst = {};
+  // جثث فيزيائية (Jolt): مجسم الزومبي يطير ويتدحرج بدل ما يختفي
+  const deadFigs = [];
+  function corpses(G, R, play, dt) {
+    if (!window.Ragdoll) return;
+    const q = R.corpseQ; if (q && q.length) {
+      for (const d of q.splice(0)) {
+        if (!Ragdoll.ready) continue;
+        const f = mkFig(d.look); f.g.rotation.y = Math.atan2(-d.kx, -d.ky);
+        if (d.scale) f.g.scale.setScalar(d.scale);
+        if (f.rig) { const c = f.clip; if (c && c.die) f.rig.playOnce(c.die, { holdEnd: true, fade: .1 }); }
+        else if (f.arms && f.arms.length === 2) { f.arms[0].rotation.x = -1.35; f.arms[1].rotation.x = -1.2; }
+        scene.add(f.g);
+        if (Ragdoll.spawn(f.g, d.x / 16, d.y / 16, d.kx / 16, d.ky / 16, d.scale || 1)) deadFigs.push({ f, t: 2.5 }); else scene.remove(f.g);
+      }
+    }
+    for (let i = deadFigs.length - 1; i >= 0; i--) { const e = deadFigs[i]; e.t -= dt; if (e.f.rig && e.t > 0) e.f.rig.update(Math.min(dt, 1 / 30)); if (!e.f.g.parent || e.t <= 0) deadFigs.splice(i, 1); }
+    const v = play && G.inVeh >= 0 ? G.veh[G.inVeh] : null;
+    Ragdoll.step(dt, scene, v, v ? (VLEN[v.t] || 2.3) : 0);
+  }
 
   // ------------------------------------------------------------ per-frame
   function frame(G, R, play, LOOK, zlookOf, dt) {
@@ -439,6 +458,7 @@ const View3D = (() => {
       for (const c of R.lapse.cars) { let o = xcars.get(c); if (!o) { o = { g: car(c.t, 0, false) }; if (c.col) o.g.children[0].material = new THREE.MeshStandardMaterial({ color: c.col, roughness: .5, metalness: .3 }); xcars.set(c, o); scene.add(o.g); } o.used = true; o.g.visible = !c.hide; o.g.position.set(c.x / 16, 0, c.y / 16); o.g.rotation.y = -c.a; } }
     for (const [k, o] of xcars) if (!o.used) { scene.remove(o.g); xcars.delete(k); }
     for (const [k, f] of figs) if (!f.used) { scene.remove(f.g); figs.delete(k); }
+    corpses(G, R, play, dt);
     beam.visible = play && !!R.objT && Math.hypot(R.objT.x - G.x, R.objT.y - G.y) > 40; if (beam.visible) { beam.position.set(R.objT.x / 16, 8, R.objT.y / 16); beam.material.opacity = .22 + Math.sin(t * 4) * .1; }
     const night = setTime(G.time % 24, lst);
     flash.intensity = play && night ? (G.inVeh >= 0 ? 2.2 : 1.5) : 0; flash.distance = G.inVeh >= 0 ? 15 : 10; flash.position.set(G.x / 16, 1.6, G.y / 16);

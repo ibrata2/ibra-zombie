@@ -92,3 +92,6 @@ Download the installer from [Releases](../../releases/latest).
 - `src/vendor/HumanoidRigController.js` من مشروع OpenMotion / opengame (github.com/nexu-io/opengame) برخصة Apache License 2.0، والنص الكامل بـ `src/vendor/LICENSE-HumanoidRigController.txt`. التعديل الوحيد: تحويل الاستيراد لـ THREE العام.
 - `src/vendor/SkeletonUtils.js` و three.js برخصة MIT (`src/vendor/LICENSE-three.txt`).
 - `src/models/ANIM.glb` (مصدر الحركات المشتركة) من KayKit Adventurers للفنان Kay Lousberg برخصة CC0 (`src/models/LICENSE-KayKit.txt`).
+
+## مكتبات خارجية
+- **JoltPhysics.js** (https://github.com/jrouwe/JoltPhysics.js) — فيزياء جثث الزومبي بنسخة الحاسبة، رخصة MIT (`src/vendor/LICENSE-jolt-physics.txt`).

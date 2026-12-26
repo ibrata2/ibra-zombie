@@ -40,17 +40,28 @@ const View3D = (() => {
     const RO = { 1: 205, 11: 205, 6: 200, 2: 228, 3: 232, 9: 215, 5: 45, 7: 215 };
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = RO[T[I(x, y)]] || 250, i = (y * W + x) * 4; ri.data[i] = ri.data[i + 1] = ri.data[i + 2] = v; ri.data[i + 3] = 255; }
     rg.putImageData(ri, 0, 0); const rt = new THREE.CanvasTexture(rc);
-    const m = new THREE.MeshStandardMaterial({ map, roughness: 1, roughnessMap: rt, normalMap: LITE() ? null : nm, normalScale: new THREE.Vector2(.35, .35), color: '#cfc7b6' });
-    const uD = { value: new THREE.Vector2(W * 2, H * 2) };
-    m.onBeforeCompile = sh => { sh.uniforms.uDetail = uD; sh.fragmentShader = 'uniform vec2 uDetail;\n' + sh.fragmentShader.replace('texture2D( normalMap, vUv )', 'texture2D( normalMap, vUv * uDetail )'); };
+    // displacement: low dunes and drifts on empty sand lots only (blurred mask so roads/kerbs stay flat)
+    const dc = Art.mk(W * 2, H * 2), dg = dc.getContext('2d'), di = dg.createImageData(W * 2, H * 2);
+    for (let y = 0; y < H * 2; y++) for (let x = 0; x < W * 2; x++) { const tt = T[I(x >> 1, y >> 1)], sand = tt === 0 || tt === 10, i = (y * W * 2 + x) * 4;
+      const n = sand ? (.5 + .5 * Math.sin(x * .21 + Math.sin(y * .13) * 2.1) * Math.cos(y * .17 + x * .05)) * (.55 + .45 * Math.sin(x * .047 + y * .061)) : 0; di.data[i] = di.data[i + 1] = di.data[i + 2] = n * 255; di.data[i + 3] = 255; }
+    dg.putImageData(di, 0, 0); const dc2 = Art.mk(W * 2, H * 2), dg2 = dc2.getContext('2d'); dg2.filter = 'blur(3px)'; dg2.drawImage(dc, 0, 0); const dt2 = new THREE.CanvasTexture(dc2);
+    const m = new THREE.MeshStandardMaterial({ map, roughness: 1, roughnessMap: rt, normalMap: LITE() ? null : nm, normalScale: new THREE.Vector2(.35, .35), color: '#cfc7b6', displacementMap: dt2, displacementScale: LITE() ? 0 : .24, displacementBias: -.05 });
+    const uD = { value: new THREE.Vector2(W * 2, H * 2) }, uWH = { value: new THREE.Vector2(W, H) };
+    m.onBeforeCompile = sh => { sh.uniforms.uDetail = uD; sh.uniforms.uWH = uWH; sh.uniforms.uWet = WET;
+      sh.fragmentShader = 'uniform vec2 uDetail; uniform vec2 uWH; uniform float uWet;\n' + VFX.NOISE + '\n' + sh.fragmentShader.replace('texture2D( normalMap, vUv )', 'texture2D( normalMap, vUv * uDetail )')
+        // procedural noise: large dirt/sun-bleach patches + fine grit, breaks up tile repetition
+        .replace('#include <map_fragment>', '#include <map_fragment>\n  vec2 gp = vUv * uWH; float gn = fbm(gp * 0.09); float gn2 = fbm(gp * 0.55 + 31.0); diffuseColor.rgb *= mix(0.8, 1.14, gn) * mix(0.93, 1.05, gn2); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.06, 0.98, 0.9), smoothstep(0.55, 0.75, gn));')
+        // roughness: puddles on asphalt (low roughness + darker, reflect the sky/env)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  float road = 1.0 - smoothstep(0.82, 0.86, roughnessFactor); float wet = smoothstep(0.53, 0.6, fbm(gp * 0.16 + 7.3)) * road * uWet; roughnessFactor = mix(roughnessFactor, 0.06, wet); diffuseColor.rgb *= 1.0 - 0.55 * wet;'); };
     m.customProgramCacheKey = () => 'izground'; return m;
   }
   // characters: fresnel rim (keeps heroes and zombies readable against the ground, day and night) + per-actor hit flash
-  const RIM = { value: new THREE.Color('#ffe2b8') }, RIMK = { value: .25 };
+  const RIM = { value: new THREE.Color('#ffe2b8') }, RIMK = { value: .25 }, WET = { value: .8 }, SUNV = { value: new THREE.Vector3(0, 1, 0) }, SSSC = { value: new THREE.Color(0, 0, 0) };
   function charMat(base) {
     const m = base.clone(), fl = { value: 0 }; m.userData.flash = fl;
     m.onBeforeCompile = sh => { sh.uniforms.uRim = RIM; sh.uniforms.uRimK = RIMK; sh.uniforms.uFlash = fl;
-      sh.fragmentShader = 'uniform vec3 uRim; uniform float uRimK; uniform float uFlash;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { vec3 vd = isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(vViewPosition); float fr = pow(clamp(1.0 - abs(dot(normal, vd)), 0.0, 1.0), 2.5); totalEmissiveRadiance += uRim * fr * uRimK + vec3(1.0, 0.92, 0.85) * uFlash * 0.4; }'); };
+      sh.uniforms.uSunV = SUNV; sh.uniforms.uSss = SSSC;
+      sh.fragmentShader = 'uniform vec3 uRim; uniform float uRimK; uniform float uFlash; uniform vec3 uSunV; uniform vec3 uSss;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { vec3 vd = isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(vViewPosition); float fr = pow(clamp(1.0 - abs(dot(normal, vd)), 0.0, 1.0), 2.5); totalEmissiveRadiance += uRim * fr * uRimK + vec3(1.0, 0.92, 0.85) * uFlash * 0.4;\n    float ndl = dot(normal, uSunV); float wrap = max(0.0, (ndl + 0.5) / 1.5) - max(0.0, ndl); float back = pow(clamp(dot(vd, -uSunV), 0.0, 1.0), 3.0) * fr; totalEmissiveRadiance += diffuseColor.rgb * uSss * (wrap * 0.55 + back * 1.2) * vec3(1.0, 0.45, 0.35); }'); };
     m.customProgramCacheKey = () => 'izchar'; return m;
   }
   function asTex(c, rep) { const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
@@ -99,7 +110,19 @@ const View3D = (() => {
       geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); es.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
       if (sunC) { const sd = new THREE.Mesh(new THREE.SphereGeometry(1.2, 8, 6), new THREE.MeshBasicMaterial({ color: sunC })); sd.position.set(-5, 6, -4); es.add(sd); }
       const rt = pm.fromScene(es, .02); geo.dispose(); return rt.texture; };
-    ENV = MOB ? null : { day: mkEnv('#5f7898', '#a89f8c', '#4a4236', '#fff3dc'), dusk: mkEnv('#4a4f78', '#d08a5a', '#3a2c24', '#ffb070'), night: mkEnv('#070c1e', '#0e1326', '#040508', null) }; pm.dispose();
+    const mkSky = (top, mid, bot, sunC, sunY, cloud) => { const w = 512, h = 256, c = Art.mk(w, h), g = c.getContext('2d'), id = g.createImageData(w, h), d = id.data, A = new THREE.Color(top), B = new THREE.Color(mid), C = new THREE.Color(bot), S = new THREE.Color(sunC || '#000'), k = new THREE.Color();
+      const hsh = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); }, vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), X = (q) => ((q % 64) + 64) % 64;
+        return (hsh(X(xi), yi) * (1 - u) + hsh(X(xi + 1), yi) * u) * (1 - v) + (hsh(X(xi), yi + 1) * (1 - u) + hsh(X(xi + 1), yi + 1) * u) * v; };
+      const sx = w * .18, sy = h * (.5 - sunY * .5);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const e = 1 - y / h * 2; // elevation -1..1
+        if (e > 0) k.copy(B).lerp(A, Math.pow(e, .55)); else k.copy(B).lerp(C, Math.min(1, -e * 3));
+        if (e > .02 && cloud) { let n = 0, a = .5, fx = x / w * 64 * .25, fy = y / h * 32 * .5; for (let o = 0; o < 4; o++) { n += a * vn(fx, fy); fx *= 2; fy *= 2; a *= .5; } const cl = Math.max(0, (n - .52) * 3) * cloud * Math.min(1, e * 6); k.lerp(B, Math.min(.85, cl)); }
+        if (sunC) { const dx = Math.min(Math.abs(x - sx), w - Math.abs(x - sx)), dd = Math.hypot(dx, (y - sy) * 1.6); k.r += S.r * (Math.exp(-dd * dd / 30) * 6 + Math.exp(-dd / 40) * .5); k.g += S.g * (Math.exp(-dd * dd / 30) * 6 + Math.exp(-dd / 40) * .5); k.b += S.b * (Math.exp(-dd * dd / 30) * 6 + Math.exp(-dd / 40) * .5); }
+        const i = (y * w + x) * 4; d[i] = Math.min(255, k.r * 255); d[i + 1] = Math.min(255, k.g * 255); d[i + 2] = Math.min(255, k.b * 255); d[i + 3] = 255; }
+      g.putImageData(id, 0, 0); const tx = new THREE.CanvasTexture(c); tx.mapping = THREE.EquirectangularReflectionMapping; tx.encoding = THREE.sRGBEncoding; const r = pm.fromEquirectangular(tx).texture; tx.dispose(); return r; };
+    if (!MOB) { pm.compileEquirectangularShader(); ENV = { day: mkSky('#5d7fa8', '#b4ab96', '#4a4236', '#fff1d6', .75, .9), dusk: mkSky('#3f4775', '#d9905e', '#3a2c24', '#ffa860', .12, .7), night: mkSky('#060a1a', '#0f1528', '#040508', null, 0, .3) }; }
+    else ENV = null;
+    if (false) ENV = MOB ? null : { day: mkEnv('#5f7898', '#a89f8c', '#4a4236', '#fff3dc'), dusk: mkEnv('#4a4f78', '#d08a5a', '#3a2c24', '#ffb070'), night: mkEnv('#070c1e', '#0e1326', '#040508', null) }; pm.dispose();
   }
   function resize() { if (renderer) renderer.setSize(innerWidth, innerHeight, false); }
 
@@ -108,7 +131,7 @@ const View3D = (() => {
     if (window.Ragdoll) Ragdoll.reset(); deadFigs.length = 0; rnd = Art.R(77); scene = new THREE.Scene(); lamps.length = bld.length = picks.length = vehs.length = lampLights.length = 0; figs.clear(); for (const k in gates) delete gates[k];
     renderer.renderLists.dispose(); NZ = NZ || noiseCanvas(256, .5);
     const TEX = {}, tex = (st, k) => TEX[st + k] || (TEX[st + k] = wallTex(st, k)), ROOFS = ['#b9ab8c', '#a89d85', '#b3a184', '#9c9482'].map(roofTex);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, H), groundMat(groundTex())); ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, 0, H / 2); ground.receiveShadow = true; scene.add(ground);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, H, LITE() ? 1 : W / 2, LITE() ? 1 : H / 2), groundMat(groundTex())); ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, 0, H / 2); ground.receiveShadow = true; scene.add(ground);
     // buildings: outer shell (walls + roof) and cut-away inside view
     for (const b of World.buildings) {
       const big = b.type === 'mall' || b.type === 'warehouse', shop = ['shop', 'butcher', 'pharmacy', 'bookshop'].includes(b.type);
@@ -199,6 +222,7 @@ const View3D = (() => {
     beam = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, 16, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd966, transparent: true, opacity: .3, depthWrite: false, side: THREE.DoubleSide })); beam.visible = false; scene.add(beam);
     flash = new THREE.PointLight(0xfff0d0, 0, 11, 1.4); mallL = new THREE.PointLight(0xfff2d8, 0, 18, 1.2); homeL = new THREE.PointLight(0xffe2b0, 0, 12, 1.2); scene.add(flash, mallL, homeL);
     if (World.spots.mall) mallL.position.set(World.spots.mall.x / 16, 3, World.spots.mall.y / 16); if (World.spots.home) homeL.position.set(World.spots.home.x / 16, 2.4, World.spots.home.y / 16);
+    if (window.VFX) { VFX.init(scene, renderer, cam, LITE()); const ws = World.props.filter(p => p.k === 'wreck'); VFX.setBurning(ws.filter((p, i) => i % 5 === 1).map(p => ({ x: p.cx / 16, z: p.cy / 16 }))); }
   }
   function palm(x, z) { const g = new THREE.Group(), th = rr(3.2, 4.6); cyl(.13, .2, th, 7, M('#6e5334'), 0, th / 2, 0, g);
     const fm = M('#4c6b34', { side: THREE.DoubleSide }); for (let i = 0; i < 11; i++) { const f = new THREE.Mesh(new THREE.PlaneGeometry(.42, 2.1, 1, 4), fm), pos = f.geometry.attributes.position; for (let v = 0; v < pos.count; v++) { const yy = pos.getY(v) + 1.05; pos.setZ(v, -yy * yy * .22); pos.setX(v, pos.getX(v) * (1 - yy / 2.6)); } f.geometry.computeVertexNormals(); const p = new THREE.Group(); f.position.y = 1.05; f.rotation.x = rr(.9, 1.35); p.add(f); p.rotation.y = i * 6.283 / 11 + rr(-.2, .2); p.position.y = th; f.castShadow = true; g.add(p); }
@@ -401,7 +425,8 @@ const View3D = (() => {
     hemi.intensity = day ? .32 + .3 * edge : .17; hemi.color.copy(day ? lerpC('#c4d6ea', '#e6a67a', low * low) : new THREE.Color('#33427a')); hemi.groundColor.set(day ? '#8a7a5a' : '#0c0e1a');
     const useEnv = !MOB && !window.__noEnv; if (useEnv) hemi.intensity *= .62; const ek = !day ? 'night' : low > .55 || edge < .6 ? 'dusk' : 'day'; if (ek !== envK) { envK = ek; scene.environment = useEnv && ENV ? ENV[ek] : null; }
     fog.color.copy(day ? lerpC('#c8b796', '#a8704c', low) : new THREE.Color('#090c16')); if (!day && edge < 1) fog.color.lerp(cB.set('#3a2a30'), 1 - edge); scene.background = fog.color;
-    renderer.toneMappingExposure = day ? .8 + low * .12 : .95;
+    renderer.toneMappingExposure = day ? .8 + low * .12 : .95; st.edge = edge;
+    const sk = STORM.k; if (sk > .01) { fog.color.lerp(cB.set(day ? '#c08a52' : '#2a2018'), sk * .85); scene.background = fog.color; sun.intensity *= 1 - sk * .55; hemi.color.lerp(cB.set('#d9a06a'), sk * .5); }
     RIM.value.set(day ? '#ffe7c4' : '#8fa8ff'); RIMK.value = day ? .2 : .4;
     fill.intensity = day ? .08 * (1 - edge) : .14; fill.position.copy(cam.position); fill.target.position.copy(tgt);
     const on = !day || edge < .35, near = on ? lamps.slice().sort((a, b) => Math.hypot(a.x - tgt.x, a.z - tgt.z) - Math.hypot(b.x - tgt.x, b.z - tgt.z)) : [];
@@ -409,7 +434,7 @@ const View3D = (() => {
     lampLights.forEach((l, i) => { const p = near[i]; if (!p) { l.intensity = 0; return; } l.intensity = 17; l.position.set(p.x, 4.1, p.z); l.target.position.set(p.x + .2, 0, p.z + .3); });
     return on;
   }
-  const lst = {};
+  const lst = {}, STORM = { k: 0 };
   // جثث فيزيائية (Jolt): مجسم الزومبي يطير ويتدحرج بدل ما يختفي
   const deadFigs = [];
   function corpses(G, R, play, dt) {
@@ -464,13 +489,19 @@ const View3D = (() => {
     flash.intensity = play && night ? (G.inVeh >= 0 ? 2.2 : 1.5) : 0; flash.distance = G.inVeh >= 0 ? 15 : 10; flash.position.set(G.x / 16, 1.6, G.y / 16);
     mallL.intensity = play && night && G.flags.gen ? 1.6 : 0; homeL.intensity = play && night && G.shel.gen ? 1.3 : 0;
     if (!play) ring.visible = false;
-    fog.near = 160 - view * .4; fog.far = 160 + view * 6;
+    STORM.k += ((play && G.storm ? 1 : 0) - STORM.k) * Math.min(1, dt * .5);
+    fog.near = 160 - view * (.4 + STORM.k * 1.2); fog.far = 160 + view * (6 - STORM.k * 4.6);
     // adaptive resolution: sharper on capable GPUs, steps down when frames run long (hysteresis avoids flapping)
     const now = performance.now(); if (lastNow && now - lastNow < 250) emaMs = emaMs * .94 + (now - lastNow) * .06; lastNow = now;
     if (!window.__noRender && !window.__fixedDpr && now - dprT > 2000) { dprT = now; let p = renderer.getPixelRatio(); const p0 = p;
       if (emaMs > 26 && p > DPR_MIN) { p = Math.max(DPR_MIN, p - .25); dprHold = now + 20000; } else if (emaMs < 18.5 && p < DPR_MAX && now > dprHold) p = Math.min(DPR_MAX, p + .25);
       if (p !== p0) { renderer.setPixelRatio(p); renderer.setSize(innerWidth, innerHeight, false); } }
-    if (!window.__noRender) renderer.render(scene, cam);
+    // sun direction in view space for the skin scattering term; strength follows sunlight
+    SUNV.value.copy(sun.position).sub(sun.target.position).normalize().transformDirection(cam.matrixWorldInverse); SSSC.value.copy(sun.color).multiplyScalar(night ? .05 : Math.min(1, sun.intensity / 2.6) * .32);
+    if (window.VFX) { const vv = play && G.inVeh >= 0 ? G.veh[G.inVeh] : null, tl = vv ? T[I(vv.x >> 4, vv.y >> 4)] : 0;
+      VFX.update({ dt, tgt, view, day: !night, edge: lst.edge == null ? 1 : lst.edge, night, fogCol: fog.color, storm: play ? (G.storm ? Math.min(1, G.storm.k || 1) : 0) : 0,
+        lamps: lampLights.map(l => ({ x: l.position.x, z: l.position.z, on: l.intensity > 0 })), veh: vv && !window.__noBlur ? { x: vv.x / 16, z: vv.y / 16, a: vv.a, sp: vv.sp, sand: tl === 0 || tl === 10 || tl === 8 } : null }); }
+    if (!window.__noRender) { if (window.VFX) VFX.render(); else renderer.render(scene, cam); }
   }
   const v3 = new THREE.Vector3();
   function project(x, y, h) { v3.set(x / 16, h || 0, y / 16).project(cam); return { x: (v3.x + 1) / 2 * innerWidth, y: (1 - v3.y) / 2 * innerHeight }; }
@@ -482,5 +513,5 @@ const View3D = (() => {
   function follow(h, dt, rate) { let d = h + Math.PI - YAW; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) > 2.2) return; const m = rate * dt; YAW += Math.max(-m, Math.min(m, d * Math.min(1, dt * 3) * 1.4)); }
   const resetYaw = () => { YAW = 0.62; };
   const toWorld = (ix, iy) => window.__flat ? [ix, iy] : [ix * Math.cos(YAW) + iy * Math.sin(YAW), -ix * Math.sin(YAW) + iy * Math.cos(YAW)];
-  return { renderer: () => renderer, init, build, resize, frame, project, pick, toWorld, follow, resetYaw, stations, yaw: () => window.__flat ? 0 : YAW };
+  return { renderer: () => renderer, scene: () => scene, init, build, resize, frame, project, pick, toWorld, follow, resetYaw, stations, yaw: () => window.__flat ? 0 : YAW };
 })();

@@ -1,1 +1,1 @@
-window.IZ_VERSION='1.14.0';
+window.IZ_VERSION='1.15.0';

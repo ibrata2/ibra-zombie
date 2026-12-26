@@ -1138,6 +1138,9 @@ function update(dt) {
   if (G.inVeh < 0) findNear(); else R.near = null;
   // needs & time
   G.time += dt / 20; const hr = dt / 20;
+  // weather: Baghdad dust storms (visual: blowing sand, thick orange haze; the view reads G.storm)
+  if (G.storm) { G.storm.h -= hr; if (G.storm.h <= 0) { G.storm = null; toast(tr('هدأت العاصفة الترابية.. رجعت الرؤية', 'The dust storm has passed')); } }
+  else if (G.day >= 2 && !R.lapse && Math.random() < hr * .03) { G.storm = { h: 1 + Math.random() * 2 }; toast(tr('🌪️ عاصفة ترابية! الرؤية ضعيفة.. الزومبي يطلعون من الغبرة فجأة', '🌪️ Dust storm! Low visibility.. zombies come out of the dust'), 5000); }
   G.food = Math.max(0, G.food - hr * 2.2); G.water = Math.max(0, G.water - hr * 3); G.en = Math.max(0, G.en - hr * 3.6);
   if (G.food <= 0 || G.water <= 0) { G.hp -= dt * .55; if (G.hp <= 0) die(); } else if (G.food > 55 && G.water > 55 && G.hp < 100) G.hp = Math.min(100, G.hp + dt * .35);
   if (G.food < 20) tip('hungry' + G.day, 'جوعان! اضغط F تاكل وتشرب بسرعة.', 'Hungry! Press F to eat and drink quickly.');
